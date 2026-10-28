@@ -1,0 +1,9 @@
+**/node_modules
+**/.env
+**/.env.*
+!**/.env.example
+apps/mobile
+apps/server/src/generated
+.git
+docs
+**/*.tsbuildinfo

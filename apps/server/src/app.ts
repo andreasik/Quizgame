@@ -55,7 +55,11 @@ export function buildApp({ questions, ...fastifyOpts }: AppOptions) {
   const joinLimiter = new RateLimiter(20, 60_000);
   const createLimiter = new RateLimiter(10, 60_000);
 
-  app.get('/health', async () => ({ ok: true, serverTime: Date.now(), rooms: rooms.size }));
+  app.get('/health', { logLevel: 'warn' }, async () => ({
+    ok: true,
+    serverTime: Date.now(),
+    rooms: rooms.size,
+  }));
   app.get('/topics', async () => ({ topics: await questions.listTopics() }));
 
   io.on('connection', (socket) => {

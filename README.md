@@ -19,14 +19,31 @@ export LANG=en_US.UTF-8                                           # CocoaPods ne
 pnpm install
 cp apps/server/.env.example apps/server/.env
 cp apps/mobile/.env.example apps/mobile/.env   # set your Mac's LAN IP
-docker compose up -d
-pnpm db:migrate
+docker compose up -d --build
 ```
 
 ## Run
 
+The server runs in Docker next to PostgreSQL. On start it applies migrations and syncs the seed
+questions. Containers restart on their own whenever Docker Desktop starts.
+
 ```sh
+docker compose up -d --build   # server + database on :3000; --build after server code changes
+docker compose logs -f server  # server logs
+```
+
+Put the Mac's LAN IP into `apps/mobile/.env` (`ipconfig getifaddr en0`).
+
+For server work with live reload instead, stop the container and run it from source:
+
+```sh
+docker compose stop server
 pnpm dev:server   # prints the LAN URL to put into apps/mobile/.env
+```
+
+Client side:
+
+```sh
 pnpm web          # web build in the browser
 pnpm ios          # build + install the dev build on the connected iPhone
 pnpm ios:sim      # iOS simulator (install a runtime in Xcode → Settings → Components)

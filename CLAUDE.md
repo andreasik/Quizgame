@@ -32,7 +32,8 @@ Full spec: `docs/SPEC.md` — read it before starting any stage.
 ## Commands
 
 - `pnpm install` — install
-- `pnpm dev:server` — server in watch mode
+- `docker compose up -d --build` — server + PostgreSQL in containers (migrates and seeds on start)
+- `pnpm dev:server` — server from source in watch mode (stop the container first: `docker compose stop server`)
 - `pnpm dev:mobile` — Expo dev server (Metro)
 - `pnpm ios` — build and install dev build on the connected iPhone (`expo run:ios --device`)
 - `pnpm ios:sim` — run in iOS simulator
@@ -41,7 +42,6 @@ Full spec: `docs/SPEC.md` — read it before starting any stage.
 - `pnpm test` — tests (Vitest) in all packages
 - `pnpm lint` / `pnpm typecheck`
 - `pnpm db:migrate` / `pnpm db:seed` — Prisma migrations and question seeds
-- `docker compose up -d` — PostgreSQL (+ LiveKit and coturn from stage 4)
 
 ## Definition of done
 

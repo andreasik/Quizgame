@@ -23,8 +23,12 @@ function lanAddresses(): string[] {
 
 try {
   await app.listen({ host: config.HOST, port: config.PORT });
-  for (const ip of lanAddresses()) {
-    app.log.info(`LAN URL for EXPO_PUBLIC_SERVER_URL: http://${ip}:${config.PORT}`);
+  if (config.IN_CONTAINER) {
+    app.log.info(`In a container: EXPO_PUBLIC_SERVER_URL is http://<Mac's LAN IP>:${config.PORT}`);
+  } else {
+    for (const ip of lanAddresses()) {
+      app.log.info(`LAN URL for EXPO_PUBLIC_SERVER_URL: http://${ip}:${config.PORT}`);
+    }
   }
 } catch (err) {
   app.log.error(err);

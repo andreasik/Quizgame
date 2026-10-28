@@ -6,6 +6,8 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(DEFAULT_SERVER_PORT),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   DATABASE_URL: z.string().min(1),
+  /** Set by docker-compose: the container's own addresses are useless to the phone. */
+  IN_CONTAINER: z.stringbool().default(false),
 });
 
 export type Config = z.infer<typeof envSchema>;
