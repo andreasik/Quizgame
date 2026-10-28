@@ -208,6 +208,12 @@ export function buildApp({ questions, ...fastifyOpts }: AppOptions) {
       return {};
     });
 
+    handle('game:continue', () => {
+      const { room, playerId } = currentRoom();
+      room.markReady(playerId);
+      return {};
+    });
+
     handle('answer:submit', ({ questionId, optionIndex }) => {
       const { room, playerId } = currentRoom();
       room.submitAnswer(playerId, questionId, optionIndex);

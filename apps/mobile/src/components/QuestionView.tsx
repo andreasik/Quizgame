@@ -1,16 +1,20 @@
 import type { RoomSnapshot } from '@quiz/shared';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors, Muted, Screen, styles as ui } from '@/components/ui';
+import { Button, colors, Muted, Screen, styles as ui } from '@/components/ui';
 import { useServerTime } from '@/lib/useServerTime';
 import { useGame } from '@/store/game';
 
-/** Question phase and its reveal: same layout, reveal colours the options and lists answers. */
+/**
+ * Question phase and its reveal: same layout. The reveal colours the options, shows who answered
+ * what with the standings, and waits for "Продолжить".
+ */
 export function QuestionView({ room }: { room: RoomSnapshot }) {
   const submitAnswer = useGame((s) => s.submitAnswer);
+  const continueGame = useGame((s) => s.continueGame);
   const q = room.question;
   const reveal = room.phase === 'reveal' ? room.reveal : null;
-  const now = useServerTime(!reveal);
+  const now = useServerTime(true, reveal ? 250 : 100);
   if (!q) return null;
 
   const started = now >= q.startsAt;
@@ -19,6 +23,9 @@ export function QuestionView({ room }: { room: RoomSnapshot }) {
   const canAnswer = !reveal && started && leftMs > 0 && room.myAnswer === null;
   const active = room.players.filter((p) => p.status === 'connected');
   const myPoints = reveal?.answers[room.me]?.points;
+  const iAmReady = room.readyPlayerIds.includes(room.me);
+  const readyCount = active.filter((p) => room.readyPlayerIds.includes(p.id)).length;
+  const isLast = q.index === q.total - 1;
 
   return (
     <Screen scroll>
@@ -91,28 +98,44 @@ export function QuestionView({ room }: { room: RoomSnapshot }) {
                 ? `Верно! +${myPoints}`
                 : 'Неверно'}
           </Text>
-          <Text style={ui.label}>Кто что ответил</Text>
-          {room.players
-            .filter((p) => p.status !== 'left')
-            .map((p) => {
-              const a = reveal.answers[p.id];
-              return (
-                <View key={p.id} style={styles.answerRow}>
-                  <Text style={styles.answerName} numberOfLines={1}>
-                    {p.nickname}
+          <Button
+            title={iAmReady ? 'Ждём остальных…' : isLast ? 'К итогам' : 'Продолжить'}
+            variant={iAmReady ? 'secondary' : 'primary'}
+            disabled={iAmReady}
+            onPress={() => void continueGame()}
+          />
+          <Muted>
+            Готовы {readyCount} из {active.length} · дальше через{' '}
+            {Math.max(0, Math.ceil((reveal.continueBy - now) / 1000))} с
+          </Muted>
+
+          <Text style={ui.label}>Таблица</Text>
+          {reveal.standings.map((s) => {
+            const a = reveal.answers[s.playerId];
+            return (
+              <View key={s.playerId} style={[styles.row, s.playerId === room.me && styles.rowMe]}>
+                <Text style={styles.rank}>{s.rank}</Text>
+                <View style={styles.rowMain}>
+                  <Text style={styles.rowName} numberOfLines={1}>
+                    {s.nickname}
+                    {s.status === 'left' && ' (вышел)'}
                   </Text>
-                  <Text
-                    style={[
-                      styles.answerValue,
-                      { color: a && a.points > 0 ? colors.correct : colors.muted },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {a ? `${q.options[a.optionIndex]} · +${a.points}` : '—'}
+                  <Text style={styles.rowAnswer} numberOfLines={1}>
+                    {a ? q.options[a.optionIndex] : 'нет ответа'}
                   </Text>
                 </View>
-              );
-            })}
+                <Text
+                  style={[
+                    styles.gain,
+                    { color: a && a.points > 0 ? colors.correct : colors.muted },
+                  ]}
+                >
+                  +{a?.points ?? 0}
+                </Text>
+                <Text style={styles.total}>{s.score}</Text>
+              </View>
+            );
+          })}
         </View>
       )}
     </Screen>
@@ -120,7 +143,8 @@ export function QuestionView({ room }: { room: RoomSnapshot }) {
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', justifyContent: 'space-between' },
+  // Leaves room for the menu button in the top-right corner.
+  header: { flexDirection: 'row', justifyContent: 'space-between', paddingRight: 48 },
   timerTrack: { height: 8, borderRadius: 4, backgroundColor: colors.border, overflow: 'hidden' },
   timerFill: { height: '100%', backgroundColor: colors.primary },
   question: { fontSize: 24, fontWeight: '700', color: colors.text, lineHeight: 31 },
@@ -148,7 +172,29 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginVertical: 4,
   },
-  answerRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
-  answerName: { fontSize: 16, color: colors.text, flexShrink: 1 },
-  answerValue: { fontSize: 16, flexShrink: 1, textAlign: 'right' },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  rowMe: { borderColor: colors.primary, backgroundColor: colors.selected },
+  rank: { width: 20, fontSize: 16, fontWeight: '700', color: colors.muted, textAlign: 'center' },
+  rowMain: { flex: 1 },
+  rowName: { fontSize: 16, color: colors.text },
+  rowAnswer: { fontSize: 13, color: colors.muted },
+  gain: { fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  total: {
+    minWidth: 44,
+    textAlign: 'right',
+    fontSize: 17,
+    fontWeight: '700',
+    color: colors.text,
+    fontVariant: ['tabular-nums'],
+  },
 });

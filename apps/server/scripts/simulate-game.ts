@@ -38,16 +38,30 @@ interface Bot {
   sessionToken: string;
 }
 
-/** Each bot answers after a random delay. They can't know the right option, so they guess. */
-function autoAnswer(bot: Bot) {
+/** A bot's request can fail if it disconnects meanwhile (the planned drop); that's fine. */
+const ignore = () => {};
+
+/**
+ * Each bot answers after a random delay (it can't know the right option, so it guesses),
+ * then taps "Продолжить" a moment after the reveal.
+ */
+function autoPlay(bot: Bot) {
   bot.socket.on('question:start', (q: QuestionStartPayload) => {
     const delay = Math.max(0, q.startsAt - Date.now()) + 300 + Math.random() * 1500;
     setTimeout(() => {
-      void bot.socket.emitWithAck('answer:submit', {
-        questionId: q.questionId,
-        optionIndex: Math.floor(Math.random() * 4),
-      });
+      bot.socket
+        .emitWithAck('answer:submit', {
+          questionId: q.questionId,
+          optionIndex: Math.floor(Math.random() * 4),
+        })
+        .catch(ignore);
     }, delay);
+  });
+  bot.socket.on('question:reveal', () => {
+    setTimeout(
+      () => bot.socket.emitWithAck('game:continue', {}).catch(ignore),
+      500 + Math.random() * 1500,
+    );
   });
 }
 
@@ -73,7 +87,7 @@ async function main() {
     bots.push({ name, socket, playerId: ack.playerId, sessionToken: ack.sessionToken });
   }
   console.log(`Room ${roomCode}: ${bots.map((b) => b.name).join(', ')}`);
-  bots.forEach(autoAnswer);
+  bots.forEach(autoPlay);
 
   const host = bots[0]!;
   const final = new Promise<Parameters<ServerToClientEvents['game:final']>[0]>((resolve) =>
@@ -97,7 +111,7 @@ async function main() {
     if ('correctIndex' in q) leakedAnswer = true;
     console.log(`  Q${q.index + 1}/${q.total} [${q.topic.title}] ${q.text}`);
   });
-  host.socket.on('game:scoreboard', ({ standings }) => {
+  host.socket.on('question:reveal', ({ standings }) => {
     console.log(`    ${standings.map((s) => `${s.nickname}: ${s.score}`).join(' · ')}`);
   });
 
@@ -126,7 +140,7 @@ async function main() {
   const scoreBeforeDrop = me.score;
   console.log(`  ${dropper.name} rejoined in phase "${snap.phase}" with ${me.score} points`);
   dropper.socket = socket;
-  autoAnswer(dropper);
+  autoPlay(dropper);
 
   const result = await final;
   console.log('Final:');

@@ -135,7 +135,7 @@ describe('socket.io', () => {
       .emitWithAck('answer:submit', { questionId: q.questionId, optionIndex: 0 });
     const r = await reveal;
     expect(r.correctIndex).toBe(q.options.indexOf('A'));
-    expect(r.answers[created.playerId]!.points).toBeGreaterThanOrEqual(500);
+    expect(r.answers[created.playerId]!.points).toBeGreaterThanOrEqual(10);
   });
 });
 

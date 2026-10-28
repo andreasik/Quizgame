@@ -83,14 +83,7 @@ const idSchema = z.string().min(1).max(64);
 
 // ---------- Shared state shapes ----------
 
-export const ROOM_PHASES = [
-  'lobby',
-  'countdown',
-  'question',
-  'reveal',
-  'scoreboard',
-  'final',
-] as const;
+export const ROOM_PHASES = ['lobby', 'countdown', 'question', 'reveal', 'final'] as const;
 export type RoomPhase = (typeof ROOM_PHASES)[number];
 
 export type PlayerStatus = 'connected' | 'disconnected' | 'left';
@@ -145,6 +138,10 @@ export interface RevealPayload {
   questionId: string;
   correctIndex: number;
   answers: Record<string, { optionIndex: number; points: number }>;
+  /** Standings after this question. */
+  standings: Standing[];
+  /** The next question starts when everyone tapped "Продолжить", or at this time at the latest. */
+  continueBy: number;
 }
 
 /** Full room snapshot, personalised for the recipient (`me`, `myAnswer`). */
@@ -157,10 +154,12 @@ export interface RoomSnapshot {
   settings: GameSettings;
   /** Countdown: when the first question starts. */
   countdownEndsAt: number | null;
-  /** Current question while in question/reveal/scoreboard. */
+  /** Current question while in question/reveal. */
   question: QuestionStartPayload | null;
   answeredPlayerIds: string[];
   myAnswer: number | null;
+  /** Reveal: players who tapped "Продолжить". */
+  readyPlayerIds: string[];
   reveal: RevealPayload | null;
   standings: Standing[];
   winnerIds: string[];
@@ -236,6 +235,8 @@ export const clientEventSchemas = {
   'game:start': emptyPayloadSchema,
   /** Host, from `final`: back to the lobby with scores reset ("Play again"). */
   'game:restart': emptyPayloadSchema,
+  /** Any player, during reveal: "Продолжить" (ready for the next question). */
+  'game:continue': emptyPayloadSchema,
   'answer:submit': answerSubmitPayloadSchema,
 } as const;
 
@@ -254,6 +255,7 @@ export interface ClientToServerEvents {
   'game:configure': (payload: GameConfigurePayload, ack: Ack) => void;
   'game:start': (payload: Record<string, never>, ack: Ack) => void;
   'game:restart': (payload: Record<string, never>, ack: Ack) => void;
+  'game:continue': (payload: Record<string, never>, ack: Ack) => void;
   'answer:submit': (payload: AnswerSubmitPayload, ack: Ack) => void;
 }
 
@@ -276,6 +278,7 @@ export interface ServerToClientEvents {
   'question:start': (payload: QuestionStartPayload) => void;
   'answer:received': (payload: { playerId: string }) => void;
   'question:reveal': (payload: RevealPayload) => void;
-  'game:scoreboard': (payload: { standings: Standing[] }) => void;
+  /** A player tapped "Продолжить" during the reveal. */
+  'game:ready': (payload: { playerId: string }) => void;
   'game:final': (payload: { standings: Standing[]; winnerIds: string[] }) => void;
 }

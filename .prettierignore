@@ -6,3 +6,4 @@ pnpm-lock.yaml
 apps/mobile/ios
 apps/mobile/android
 apps/server/prisma/migrations
+apps/mobile/expo-env.d.ts

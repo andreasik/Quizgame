@@ -1,19 +1,19 @@
 // Room state machine: docs/SPEC.md sections 2–3.
-//   lobby → countdown → question → reveal → scoreboard → question … → reveal → final → lobby
+//   lobby → countdown → question → reveal → question … → reveal → final → lobby
+// Reveal lasts until every connected player taps "Продолжить", or CONTINUE_TIMEOUT_MS at most.
 // The server is the source of truth for timers, scoring and correct answers.
 // Transport-agnostic: the socket layer supplies a RoomTransport.
 import { randomUUID } from 'node:crypto';
 
 import {
   ANSWER_GRACE_MS,
+  CONTINUE_TIMEOUT_MS,
   COUNTDOWN_MS,
   EMPTY_ROOM_TTL_MS,
   ERROR_MESSAGES,
   MAX_PLAYERS_PER_ROOM,
   QUESTION_LEAD_MS,
   RECONNECT_GRACE_MS,
-  REVEAL_MS,
-  SCOREBOARD_MS,
   type ErrorCode,
   type GameSettings,
   type PlayerStatus,
@@ -73,6 +73,8 @@ interface CurrentQuestion {
   endsAt: number;
   answers: Map<string, Answer>;
   reveal: RevealPayload | null;
+  /** Players who tapped "Продолжить" during the reveal. */
+  ready: Set<string>;
 }
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -226,6 +228,7 @@ export class Room {
 
   private afterPlayerInactive(): void {
     if (this.phase === 'question' && this.allActiveAnswered()) this.endQuestion();
+    if (this.phase === 'reveal' && this.allActiveReady()) this.advance();
     if (this.connectedPlayers().length === 0 && !this.emptyTimer) {
       this.emptyTimer = setTimeout(() => this.deps.onExpired(), EMPTY_ROOM_TTL_MS);
     }
@@ -301,7 +304,15 @@ export class Room {
     const endsAt = startsAt + this.settings.answerTimeSec * 1000;
     this.phase = 'question';
     this.countdownEndsAt = null;
-    this.current = { index, question, startsAt, endsAt, answers: new Map(), reveal: null };
+    this.current = {
+      index,
+      question,
+      startsAt,
+      endsAt,
+      answers: new Map(),
+      reveal: null,
+      ready: new Set(),
+    };
     this.deps.transport.toRoom('question:start', this.questionPayload(this.current));
     this.schedule(endsAt + ANSWER_GRACE_MS - Date.now(), () => this.endQuestion());
   }
@@ -345,21 +356,39 @@ export class Room {
       if (answer) answers[player.id] = { optionIndex: answer.optionIndex, points };
     }
 
-    cur.reveal = { questionId: cur.question.id, correctIndex: cur.question.correctIndex, answers };
+    cur.reveal = {
+      questionId: cur.question.id,
+      correctIndex: cur.question.correctIndex,
+      answers,
+      standings: this.standings(),
+      continueBy: Date.now() + CONTINUE_TIMEOUT_MS,
+    };
     this.phase = 'reveal';
     this.deps.transport.toRoom('question:reveal', cur.reveal);
-
-    const isLast = cur.index >= this.questions.length - 1;
-    if (isLast) {
-      this.schedule(REVEAL_MS, () => this.finish());
-      return;
-    }
     this.sendPrepare(cur.index + 1);
-    this.schedule(REVEAL_MS, () => {
-      this.phase = 'scoreboard';
-      this.deps.transport.toRoom('game:scoreboard', { standings: this.standings() });
-      this.schedule(SCOREBOARD_MS, () => this.startQuestion(cur.index + 1));
-    });
+    this.schedule(CONTINUE_TIMEOUT_MS, () => this.advance());
+  }
+
+  /** "Продолжить": the next question starts once every connected player is ready. */
+  markReady(playerId: string): void {
+    const player = this.players.get(playerId);
+    if (!player || player.status === 'left') throw new GameError('NOT_IN_ROOM');
+    const cur = this.current;
+    if (this.phase !== 'reveal' || !cur) throw new GameError('WRONG_PHASE');
+    if (cur.ready.has(playerId)) return;
+
+    cur.ready.add(playerId);
+    this.deps.transport.toRoom('game:ready', { playerId });
+    if (this.allActiveReady()) this.advance();
+  }
+
+  /** Reveal → next question, or → final after the last one. */
+  private advance(): void {
+    const cur = this.current;
+    if (this.phase !== 'reveal' || !cur) return;
+    this.clearPhaseTimer();
+    if (cur.index >= this.questions.length - 1) this.finish();
+    else this.startQuestion(cur.index + 1);
   }
 
   private finish(): void {
@@ -380,12 +409,16 @@ export class Room {
     return active.length > 0 && active.every((p) => this.current?.answers.has(p.id));
   }
 
+  private allActiveReady(): boolean {
+    const active = this.connectedPlayers();
+    return active.length > 0 && active.every((p) => this.current?.ready.has(p.id));
+  }
+
   // ---------- Snapshots ----------
 
   snapshot(forPlayerId: string): RoomSnapshot {
     const cur = this.current;
-    const showQuestion =
-      cur && (this.phase === 'question' || this.phase === 'reveal' || this.phase === 'scoreboard');
+    const showQuestion = cur && (this.phase === 'question' || this.phase === 'reveal');
     const standings = this.standings();
     return {
       code: this.code,
@@ -399,6 +432,7 @@ export class Room {
       answeredPlayerIds: showQuestion ? [...cur.answers.keys()] : [],
       myAnswer: showQuestion ? (cur.answers.get(forPlayerId)?.optionIndex ?? null) : null,
       reveal: showQuestion ? cur.reveal : null,
+      readyPlayerIds: showQuestion ? [...cur.ready] : [],
       standings,
       winnerIds: this.phase === 'final' ? winnerIds(standings) : [],
     };

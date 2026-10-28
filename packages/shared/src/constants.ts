@@ -24,19 +24,20 @@ export const ANSWER_TIME_OPTIONS_SEC = [10, 15, 20, 30] as const;
 export const OPTIONS_PER_QUESTION = 4;
 
 export const COUNTDOWN_MS = 3_000;
-export const REVEAL_MS = 5_000;
-export const SCOREBOARD_MS = 5_000;
+/** After the reveal, everyone taps "Продолжить"; the game moves on at the latest after this. */
+export const CONTINUE_TIMEOUT_MS = 15_000;
 /** `question:start` is sent this far ahead of `startsAt` so all clients start together. */
 export const QUESTION_LEAD_MS = 500;
 /** Answers arriving this late after `endsAt` (network delay) still count, scored as at the limit. */
 export const ANSWER_GRACE_MS = 300;
 
-export const MAX_POINTS = 1000;
-export const MIN_CORRECT_POINTS = 500;
+/** Correct answer: MAX_POINTS if instant, falling linearly to MIN_CORRECT_POINTS at the deadline. */
+export const MAX_POINTS = 100;
+export const MIN_CORRECT_POINTS = 10;
 /** Streak bonus (SPEC section 3): optional, off by default. */
 export const STREAK_BONUS_ENABLED = false;
 export const STREAK_THRESHOLD = 3;
-export const STREAK_BONUS = 100;
+export const STREAK_BONUS = 10;
 
 // ---------- Clock sync ----------
 

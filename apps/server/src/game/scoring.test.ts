@@ -9,29 +9,29 @@ describe('scoreAnswer', () => {
     expect(scoreAnswer({ correct: false, elapsedMs: 0, limitMs: T, streakBefore: 0 })).toBe(0);
   });
 
-  it('gives 1000 for an instant answer and 500 at the limit', () => {
-    expect(scoreAnswer({ correct: true, elapsedMs: 0, limitMs: T, streakBefore: 0 })).toBe(1000);
-    expect(scoreAnswer({ correct: true, elapsedMs: T, limitMs: T, streakBefore: 0 })).toBe(500);
+  it('gives 100 for an instant answer and 10 at the limit', () => {
+    expect(scoreAnswer({ correct: true, elapsedMs: 0, limitMs: T, streakBefore: 0 })).toBe(100);
+    expect(scoreAnswer({ correct: true, elapsedMs: T, limitMs: T, streakBefore: 0 })).toBe(10);
   });
 
   it('is linear in between and rounded', () => {
-    expect(scoreAnswer({ correct: true, elapsedMs: T / 2, limitMs: T, streakBefore: 0 })).toBe(750);
-    // 1000 * (1 - 0.5 * 1234 / 15000) = 958.866…
-    expect(scoreAnswer({ correct: true, elapsedMs: 1234, limitMs: T, streakBefore: 0 })).toBe(959);
+    expect(scoreAnswer({ correct: true, elapsedMs: T / 2, limitMs: T, streakBefore: 0 })).toBe(55);
+    // 100 * (1 - 0.9 * 1234 / 15000) = 92.596…
+    expect(scoreAnswer({ correct: true, elapsedMs: 1234, limitMs: T, streakBefore: 0 })).toBe(93);
   });
 
-  it('clamps early and late answers to the 500–1000 range', () => {
-    expect(scoreAnswer({ correct: true, elapsedMs: -200, limitMs: T, streakBefore: 0 })).toBe(1000);
+  it('clamps early and late answers to the 10–100 range', () => {
+    expect(scoreAnswer({ correct: true, elapsedMs: -200, limitMs: T, streakBefore: 0 })).toBe(100);
     expect(scoreAnswer({ correct: true, elapsedMs: T + 300, limitMs: T, streakBefore: 0 })).toBe(
-      500,
+      10,
     );
   });
 
   it('adds the streak bonus only when enabled and after 3 correct in a row', () => {
     const base = { correct: true, elapsedMs: 0, limitMs: T };
-    expect(scoreAnswer({ ...base, streakBefore: 3 })).toBe(1000);
-    expect(scoreAnswer({ ...base, streakBefore: 2, streakBonusEnabled: true })).toBe(1000);
-    expect(scoreAnswer({ ...base, streakBefore: 3, streakBonusEnabled: true })).toBe(1100);
+    expect(scoreAnswer({ ...base, streakBefore: 3 })).toBe(100);
+    expect(scoreAnswer({ ...base, streakBefore: 2, streakBonusEnabled: true })).toBe(100);
+    expect(scoreAnswer({ ...base, streakBefore: 3, streakBonusEnabled: true })).toBe(110);
     expect(
       scoreAnswer({ ...base, correct: false, streakBefore: 5, streakBonusEnabled: true }),
     ).toBe(0);

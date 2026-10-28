@@ -23,7 +23,7 @@ Platforms, in priority order:
 1. **Create room.** Player enters a nickname → "Create room" → gets a 6-char code (no look-alike chars: no 0/O, 1/I/L) and an invite link. They become host.
 2. **Join room.** Enter code or open link (deep link `quizrooms://room/ABC123`) → nickname → lobby.
 3. **Configure game (host).** Choose topics (one or more), question count (5/10/15/20), answer time (10/15/20/30 s), enable video (premium only).
-4. **Play.** Question appears and is read aloud → 4 options → timer → reveal correct answer and who answered what → interim scoreboard → next question.
+4. **Play.** Question appears and is read aloud → 4 options → timer → reveal: correct answer, who answered what, standings → everyone taps "Продолжить" → next question. A menu (top-right) lets a player leave to the main menu at any time.
 5. **Final.** Final standings, winner, "Play again" (same room, host reconfigures).
 6. **Reconnect.** On connection loss the player returns to the same room with points kept (within 60 s; otherwise marked as left, but stays on the scoreboard).
 
@@ -32,10 +32,11 @@ Platforms, in priority order:
 ### Room phases (server-side state machine)
 
 ```
-lobby → countdown(3s) → question → reveal(5s) → scoreboard(5s) → question … → final → lobby
+lobby → countdown(3s) → question → reveal(until all continue, max 15s) → question … → final → lobby
 ```
 
 - `question`: lasts `answerTimeSec`, ends early if all active players have answered.
+- `reveal`: shows the answer and standings; ends when every connected player has tapped "Продолжить" (`game:continue`), or after 15 s.
 - One answer per player, cannot be changed.
 - If the host leaves, the longest-present player becomes host.
 - Room is deleted after 10 minutes empty.
@@ -43,12 +44,12 @@ lobby → countdown(3s) → question → reveal(5s) → scoreboard(5s) → quest
 ### Scoring
 
 - Wrong or no answer: 0.
-- Correct: `round(1000 * (1 - 0.5 * t / T))`, where `t` = answer time since question start (server time), `T` = limit. Range 1000–500.
-- Streak (3+ correct in a row): +100 per further correct answer. (Optional, behind a flag.)
+- Correct: `round(100 * (1 - 0.9 * t / T))`, where `t` = answer time since question start (server time), `T` = limit. Range 100 (instant) – 10 (at the deadline).
+- Streak (3+ correct in a row): +10 per further correct answer. (Optional, behind a flag.)
 
 ### Question/audio sync
 
-- During `reveal`/`scoreboard` the server sends `question:prepare` with the next question's `audioUrl`; clients preload the mp3.
+- During `reveal` the server sends `question:prepare` with the next question's `audioUrl`; clients preload the mp3.
 - `question:start` includes `startsAt` (server time, ~500 ms ahead). Clients start audio and timer at that moment, corrected for clock offset.
 - Clock offset: on connect the client sends 5 `time:sync` pings and takes the median.
 - Only the question text is voiced; options show on screen immediately (not voiced, to keep pace). Timer starts together with the audio.
@@ -70,6 +71,8 @@ Client → server:
 | `answer:submit`         | `{ questionId, optionIndex }`                                        |
 | `time:sync`             | `{ clientTime }` → ack `{ serverTime }`                              |
 | `room:kick` (host)      | `{ playerId }`                                                       |
+| `game:continue`         | — ("Продолжить" during reveal)                                       |
+| `game:restart` (host)   | — (final → lobby, "Играть ещё")                                      |
 
 Server → client:
 
@@ -82,8 +85,9 @@ Server → client:
 | `question:prepare`                      | `{ questionId, audioUrl }`                                                                        |
 | `question:start`                        | `{ questionId, index, total, text, options[4], topic, startsAt, endsAt }` — **no correct answer** |
 | `answer:received`                       | `{ playerId }` — only that they answered, not which option                                        |
-| `question:reveal`                       | `{ correctIndex, answers: {playerId → {optionIndex, points}} }`                                   |
-| `game:scoreboard`                       | `{ standings[] }`                                                                                 |
+| `question:reveal`                       | `{ correctIndex, answers: {playerId → {optionIndex, points}}, standings[], continueBy }`          |
+| `game:ready`                            | `{ playerId }` — that player tapped "Продолжить"                                                  |
+| `room:settings` / `room:playerUpdated`  | `{ settings }` / `{ player }`                                                                     |
 | `game:final`                            | `{ standings[], winnerIds[] }`                                                                    |
 | `error`                                 | `{ code, message }`                                                                               |
 

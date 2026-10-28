@@ -32,6 +32,8 @@ interface GameState {
   configure(settings: GameSettings): Promise<string | null>;
   startGame(): Promise<string | null>;
   restartGame(): Promise<string | null>;
+  /** "Продолжить" during the reveal. */
+  continueGame(): Promise<string | null>;
   submitAnswer(optionIndex: number): Promise<string | null>;
   kick(playerId: string): Promise<string | null>;
 }
@@ -122,6 +124,10 @@ export const useGame = create<GameState>((set, get) => {
       return (await request(() => ack().emitWithAck('game:restart', {}))).error;
     },
 
+    async continueGame() {
+      return (await request(() => ack().emitWithAck('game:continue', {}))).error;
+    },
+
     async submitAnswer(optionIndex) {
       const question = get().room?.question;
       if (!question) return null;
@@ -208,6 +214,7 @@ export function initGameConnection(): void {
       reveal: null,
       myAnswer: null,
       answeredPlayerIds: [],
+      readyPlayerIds: [],
       winnerIds: [],
       players: r.players.map((p) => ({ ...p, score: 0 })),
     })),
@@ -220,6 +227,7 @@ export function initGameConnection(): void {
       reveal: null,
       myAnswer: null,
       answeredPlayerIds: [],
+      readyPlayerIds: [],
     })),
   );
   socket.on('answer:received', ({ playerId }) =>
@@ -234,14 +242,20 @@ export function initGameConnection(): void {
       ...r,
       phase: 'reveal',
       reveal,
+      standings: reveal.standings,
+      readyPlayerIds: [],
       players: r.players.map((p) => ({
         ...p,
-        score: p.score + (reveal.answers[p.id]?.points ?? 0),
+        score: reveal.standings.find((s) => s.playerId === p.id)?.score ?? p.score,
       })),
     })),
   );
-  socket.on('game:scoreboard', ({ standings }) =>
-    updateRoom((r) => ({ ...r, phase: 'scoreboard', standings })),
+  socket.on('game:ready', ({ playerId }) =>
+    updateRoom((r) =>
+      r.readyPlayerIds.includes(playerId)
+        ? r
+        : { ...r, readyPlayerIds: [...r.readyPlayerIds, playerId] },
+    ),
   );
   socket.on('game:final', ({ standings, winnerIds }) =>
     updateRoom((r) => ({ ...r, phase: 'final', standings, winnerIds })),

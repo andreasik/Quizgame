@@ -1,10 +1,9 @@
 import {
+  CONTINUE_TIMEOUT_MS,
   COUNTDOWN_MS,
   EMPTY_ROOM_TTL_MS,
   QUESTION_LEAD_MS,
   RECONNECT_GRACE_MS,
-  REVEAL_MS,
-  SCOREBOARD_MS,
   type QuestionStartPayload,
   type ServerToClientEvents,
 } from '@quiz/shared';
@@ -186,8 +185,8 @@ describe('host commands', () => {
 });
 
 describe('game loop', () => {
-  it('runs countdown → question → reveal → scoreboard → … → final', async () => {
-    const { room, host, guest, last, count } = twoPlayers(5);
+  it('runs countdown → question → reveal → … → final, moving on when everyone continues', async () => {
+    const { room, host, guest, last } = twoPlayers(5);
     await room.start(host.playerId);
     expect(room.currentPhase).toBe('countdown');
     expect(last('game:countdown')?.startsAt).toBe(Date.now() + COUNTDOWN_MS);
@@ -210,22 +209,25 @@ describe('game loop', () => {
       expect(room.currentPhase).toBe('reveal');
       expect(last('question:reveal')).toMatchObject({
         correctIndex: correctIndexOf(q),
-        answers: { [host.playerId]: { points: 1000 }, [guest.playerId]: { points: 0 } },
+        answers: { [host.playerId]: { points: 100 }, [guest.playerId]: { points: 0 } },
+        standings: [
+          { playerId: host.playerId, score: 100 * (i + 1) },
+          { playerId: guest.playerId },
+        ],
       });
 
-      vi.advanceTimersByTime(REVEAL_MS);
-      if (i < 4) {
-        expect(room.currentPhase).toBe('scoreboard');
-        vi.advanceTimersByTime(SCOREBOARD_MS);
-      }
+      // Reveal waits until every connected player taps "Продолжить".
+      room.markReady(host.playerId);
+      expect(last('game:ready')).toEqual({ playerId: host.playerId });
+      expect(room.currentPhase).toBe('reveal');
+      room.markReady(guest.playerId);
     }
 
+    // The last "Продолжить" leads straight to the final.
     expect(room.currentPhase).toBe('final');
-    // No scoreboard after the last reveal: straight to final.
-    expect(count('game:scoreboard')).toBe(4);
     const final = last('game:final')!;
     expect(final.winnerIds).toEqual([host.playerId]);
-    expect(final.standings.map((s) => s.score)).toEqual([5000, 0]);
+    expect(final.standings.map((s) => s.score)).toEqual([500, 0]);
   });
 
   it('scores by server time since startsAt and ends the question on timeout', async () => {
@@ -241,7 +243,8 @@ describe('game loop', () => {
     vi.advanceTimersByTime(q.endsAt - Date.now() + 300);
     expect(room.currentPhase).toBe('reveal');
     const reveal = last('question:reveal')!;
-    expect(reveal.answers[host.playerId]!.points).toBe(750);
+    // 100 * (1 - 0.9 * 5 / 10) = 55
+    expect(reveal.answers[host.playerId]!.points).toBe(55);
     // Players who didn't answer aren't listed.
     expect(Object.keys(reveal.answers)).toEqual([host.playerId]);
   });
@@ -293,6 +296,53 @@ describe('game loop', () => {
   });
 });
 
+describe('continue', () => {
+  async function toReveal() {
+    const ctx = twoPlayers();
+    await ctx.room.start(ctx.host.playerId);
+    vi.advanceTimersByTime(COUNTDOWN_MS);
+    const q = ctx.last('question:start')!;
+    ctx.room.submitAnswer(ctx.host.playerId, q.questionId, 0);
+    ctx.room.submitAnswer(ctx.guest.playerId, q.questionId, 0);
+    return { ...ctx, q };
+  }
+
+  it('moves on after 15 s even if someone never taps', async () => {
+    const { room, host, last, q } = await toReveal();
+    expect(last('question:reveal')?.continueBy).toBe(Date.now() + CONTINUE_TIMEOUT_MS);
+    room.markReady(host.playerId);
+    vi.advanceTimersByTime(CONTINUE_TIMEOUT_MS - 1);
+    expect(room.currentPhase).toBe('reveal');
+    vi.advanceTimersByTime(1);
+    expect(room.currentPhase).toBe('question');
+    expect(last('question:start')?.questionId).not.toBe(q.questionId);
+  });
+
+  it('does not wait for a disconnected player', async () => {
+    const { room, host, guest } = await toReveal();
+    room.markReady(host.playerId);
+    room.disconnect(guest.playerId, 's-guest');
+    expect(room.currentPhase).toBe('question');
+  });
+
+  it('sends the next question for preloading during the reveal', async () => {
+    const { last, q } = await toReveal();
+    expect(last('question:prepare')?.questionId).not.toBe(q.questionId);
+  });
+
+  it('is only allowed during the reveal, and counts once', async () => {
+    const { room, host } = twoPlayers();
+    expect(() => room.markReady(host.playerId)).toThrow(
+      expect.objectContaining({ code: 'WRONG_PHASE' }),
+    );
+    const ctx = await toReveal();
+    ctx.room.markReady(ctx.host.playerId);
+    ctx.room.markReady(ctx.host.playerId);
+    expect(ctx.count('game:ready')).toBe(1);
+    expect(ctx.room.snapshot(ctx.guest.playerId).readyPlayerIds).toEqual([ctx.host.playerId]);
+  });
+});
+
 describe('reconnect', () => {
   it('a disconnected player does not block the question and keeps points on rejoin', async () => {
     const { room, host, guest, last, sent } = twoPlayers();
@@ -302,7 +352,8 @@ describe('reconnect', () => {
     toQuestionStart();
     room.submitAnswer(guest.playerId, q1.questionId, correctIndexOf(q1));
     room.submitAnswer(host.playerId, q1.questionId, correctIndexOf(q1));
-    vi.advanceTimersByTime(REVEAL_MS + SCOREBOARD_MS);
+    room.markReady(host.playerId);
+    room.markReady(guest.playerId);
 
     // Guest's phone locks during question 2.
     const q2 = last('question:start')!;
@@ -324,7 +375,7 @@ describe('reconnect', () => {
     expect(state.reveal?.questionId).toBe(q2.questionId);
     expect(state.players.find((p) => p.id === guest.playerId)).toMatchObject({
       status: 'connected',
-      score: 1000,
+      score: 100,
     });
   });
 

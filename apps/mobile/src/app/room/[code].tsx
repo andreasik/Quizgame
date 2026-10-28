@@ -5,10 +5,10 @@ import { router, useLocalSearchParams } from 'expo-router';
 
 import { Countdown } from '@/components/Countdown';
 import { Final } from '@/components/Final';
+import { GameMenu } from '@/components/GameMenu';
 import { JoinForm } from '@/components/JoinForm';
 import { Lobby } from '@/components/Lobby';
 import { QuestionView } from '@/components/QuestionView';
-import { Scoreboard } from '@/components/Scoreboard';
 import { Button, Card, colors, Muted, Screen, styles as ui, Title } from '@/components/ui';
 import { useGame } from '@/store/game';
 
@@ -49,8 +49,10 @@ export default function RoomScreen() {
       {room.phase === 'lobby' && <Lobby room={room} onLeave={onLeave} />}
       {room.phase === 'countdown' && <Countdown room={room} />}
       {(room.phase === 'question' || room.phase === 'reveal') && <QuestionView room={room} />}
-      {room.phase === 'scoreboard' && <Scoreboard room={room} />}
       {room.phase === 'final' && <Final room={room} onLeave={onLeave} />}
+      {(room.phase === 'countdown' || room.phase === 'question' || room.phase === 'reveal') && (
+        <GameMenu onLeave={onLeave} />
+      )}
     </View>
   );
 }
