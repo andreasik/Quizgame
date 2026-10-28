@@ -1,0 +1,8 @@
+pnpm-lock.yaml
+**/node_modules
+**/dist
+**/.expo
+**/generated
+apps/mobile/ios
+apps/mobile/android
+apps/server/prisma/migrations

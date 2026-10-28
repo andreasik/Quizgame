@@ -1,0 +1,15 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.DS_Store
+
+# env (commit only .env.example)
+.env
+.env.*
+!.env.example
+
+# Prisma generated client
+apps/server/src/generated/
+
+# Server storage (generated audio etc.)
+apps/server/storage/

@@ -1,0 +1,13 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+# Hoisted layout: some React Native libraries (LiveKit, vision-camera plugins)
+# still break with pnpm's isolated node_modules in native builds.
+nodeLinker: hoisted
+
+allowBuilds:
+  '@prisma/engines': true
+  esbuild: true
+  prisma: true
+  unrs-resolver: true

@@ -1,0 +1,31 @@
+{
+  "name": "quiz-rooms",
+  "private": true,
+  "packageManager": "pnpm@12.15.0",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "dev:server": "pnpm --filter @quiz/server dev",
+    "dev:mobile": "pnpm --filter @quiz/mobile start",
+    "ios": "pnpm --filter @quiz/mobile ios",
+    "ios:sim": "pnpm --filter @quiz/mobile ios:sim",
+    "web": "pnpm --filter @quiz/mobile web",
+    "test": "pnpm -r --if-present test",
+    "lint": "pnpm -r --if-present lint",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:migrate": "pnpm --filter @quiz/server db:migrate",
+    "db:seed": "pnpm --filter @quiz/server db:seed"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "eslint": "^9.39.0",
+    "eslint-config-prettier": "^10.1.8",
+    "globals": "^16.5.0",
+    "prettier": "^3.9.10",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.72.0"
+  }
+}
