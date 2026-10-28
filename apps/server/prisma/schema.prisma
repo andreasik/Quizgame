@@ -29,7 +29,6 @@ model Question {
   correctIndex Int
   /// 1–3
   difficulty   Int      @default(1)
-  audioPath    String?
   source       String?
   createdAt    DateTime @default(now())
 

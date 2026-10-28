@@ -274,7 +274,6 @@ export class Room {
     this.phase = 'countdown';
     this.countdownEndsAt = Date.now() + COUNTDOWN_MS;
     this.deps.transport.toRoom('game:countdown', { startsAt: this.countdownEndsAt });
-    this.sendPrepare(0);
     this.schedule(COUNTDOWN_MS, () => this.startQuestion(0));
   }
 
@@ -365,7 +364,6 @@ export class Room {
     };
     this.phase = 'reveal';
     this.deps.transport.toRoom('question:reveal', cur.reveal);
-    this.sendPrepare(cur.index + 1);
     this.schedule(CONTINUE_TIMEOUT_MS, () => this.advance());
   }
 
@@ -396,12 +394,6 @@ export class Room {
     this.phase = 'final';
     const standings = this.standings();
     this.deps.transport.toRoom('game:final', { standings, winnerIds: winnerIds(standings) });
-  }
-
-  private sendPrepare(index: number): void {
-    const q = this.questions[index];
-    if (q)
-      this.deps.transport.toRoom('question:prepare', { questionId: q.id, audioUrl: q.audioUrl });
   }
 
   private allActiveAnswered(): boolean {

@@ -16,7 +16,6 @@ export function makeQuestions(topicId: string, count: number): GameQuestion[] {
     options: ['A', 'B', 'C', 'D'],
     correctIndex: 0,
     topic: { id: topic.id, title: topic.title, emoji: topic.emoji },
-    audioUrl: null,
   }));
 }
 

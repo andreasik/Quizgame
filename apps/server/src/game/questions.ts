@@ -7,7 +7,6 @@ export interface GameQuestion {
   options: string[];
   correctIndex: number;
   topic: { id: string; title: string; emoji: string };
-  audioUrl: string | null;
 }
 
 export interface QuestionSource {

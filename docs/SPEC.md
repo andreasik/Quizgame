@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-Friends create a room, join from their phones with a short code, and play a quiz: questions on chosen topics are read aloud, everyone gets the same timer, points for correctness and speed. In premium rooms players see each other on video, but only their face is shown (circle/mask); everything else is cropped out.
+Friends create a room, join from their phones with a short code, and play a quiz: questions on chosen topics appear on screen, everyone gets the same timer, points for correctness and speed. In premium rooms players see each other on video, but only their face is shown (circle/mask); everything else is cropped out.
 
 Audience: Russian-speaking, small groups (2–10 people).
 
@@ -47,12 +47,11 @@ lobby → countdown(3s) → question → reveal(until all continue, max 15s) →
 - Correct: `round(100 * (1 - 0.9 * t / T))`, where `t` = answer time since question start (server time), `T` = limit. Range 100 (instant) – 10 (at the deadline).
 - Streak (3+ correct in a row): +10 per further correct answer. (Optional, behind a flag.)
 
-### Question/audio sync
+### Question sync
 
-- During `reveal` the server sends `question:prepare` with the next question's `audioUrl`; clients preload the mp3.
-- `question:start` includes `startsAt` (server time, ~500 ms ahead). Clients start audio and timer at that moment, corrected for clock offset.
+- `question:start` includes `startsAt` (server time, ~500 ms ahead). Clients show the options and start the timer at that moment, corrected for clock offset.
 - Clock offset: on connect the client sends 5 `time:sync` pings and takes the median.
-- Only the question text is voiced; options show on screen immediately (not voiced, to keep pace). Timer starts together with the audio.
+- Questions are not voiced (decided 2026-10-28): text only.
 
 ## 4. Event protocol (Socket.IO)
 
@@ -82,7 +81,6 @@ Server → client:
 | `room:playerJoined` / `room:playerLeft` | `{ player }` / `{ playerId }`                                                                     |
 | `room:hostChanged`                      | `{ playerId }`                                                                                    |
 | `game:countdown`                        | `{ startsAt }`                                                                                    |
-| `question:prepare`                      | `{ questionId, audioUrl }`                                                                        |
 | `question:start`                        | `{ questionId, index, total, text, options[4], topic, startsAt, endsAt }` — **no correct answer** |
 | `answer:received`                       | `{ playerId }` — only that they answered, not which option                                        |
 | `question:reveal`                       | `{ correctIndex, answers: {playerId → {optionIndex, points}}, standings[], continueBy }`          |
@@ -94,7 +92,7 @@ Server → client:
 ## 5. Data model (PostgreSQL / Prisma)
 
 - `Topic`: id, slug, title, emoji, isActive.
-- `Question`: id, topicId, text, options (string[4]), correctIndex, difficulty (1–3), audioPath (nullable), source, createdAt.
+- `Question`: id, topicId, text, options (string[4]), correctIndex, difficulty (1–3), source, createdAt.
 - `User` (from stage 5): id, deviceId, nickname, createdAt, premiumUntil (nullable).
 - `GameResult` (optional): id, roomCode, playedAt, standings (json).
 
@@ -102,12 +100,9 @@ Active room state lives in server process memory (Map). Redis only if multiple s
 
 Questions: seeds in `apps/server/prisma/seed/questions/*.json`, one file per topic. All question text in Russian. Initial set: 8–10 topics with 30+ questions each (general knowledge, movies, music, geography, history, science, sports, Soviet childhood, memes/internet, food). Questions may be LLM-generated but **each must be manually fact-checked**.
 
-## 6. Voice-over (TTS)
+## 6. Voice-over
 
-- Script `generate-tts.ts`: iterates questions without `audioPath`, generates mp3 via the chosen TTS provider (adapter interface `synthesize(text): Buffer` so providers are swappable), saves to `storage/audio/{questionId}.mp3`, writes path to DB.
-- Candidates: Yandex SpeechKit, ElevenLabs, OpenAI TTS — choose by Russian voice quality and price (compare on 10 questions).
-- Serving: Fastify static at first, later S3-compatible storage + CDN.
-- Fallback when file missing: `expo-speech` (device TTS).
+Dropped (2026-10-28): questions are shown as text only, no TTS.
 
 ## 7. Face-only video (premium)
 
@@ -164,11 +159,9 @@ Questions: seeds in `apps/server/prisma/seed/questions/*.json`, one file per top
 - Seeds: at least 3 topics × 20 questions.
 - **Done:** iPhone + simulator + web browser complete a 10-question game together; reconnect mid-game (e.g. lock the iPhone, unlock) keeps points; unit tests for state machine and scoring.
 
-### Stage 2 — voice-over
+### Stage 2 — voice-over (dropped)
 
-- TTS generation script, mp3 serving, preloading, synced start via `startsAt`.
-- iOS audio: play even when the silent switch is on (configure `expo-audio` session accordingly). Web: unlock audio with the first user tap (browser autoplay policy).
-- **Done:** on iPhone and web, audio and timer start within 300 ms of each other; fallback works when mp3 is missing.
+- Removed on 2026-10-28: questions are not voiced. Stage numbers below are kept as they were; the next stage after 1 is 3.
 
 ### Stage 3 — polish
 
@@ -206,7 +199,6 @@ Questions: seeds in `apps/server/prisma/seed/questions/*.json`, one file per top
 
 ## 11. Open questions
 
-- TTS provider and voice.
 - Subscription vs one-off purchases; pricing.
 - How users from different countries will pay.
 - Whether a web version is needed.

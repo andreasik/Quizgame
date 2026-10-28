@@ -1,6 +1,6 @@
 // Question seeds: prisma/seed/questions/*.json, one file per topic (SPEC section 5).
-// Idempotent: topics are upserted by slug, questions by their stable id (so audioPath survives
-// re-seeding), and questions removed from a file are deleted.
+// Idempotent: topics are upserted by slug, questions by their stable id, and
+// questions removed from a file are deleted.
 // In the JSON files the first option is the correct one; the server shuffles options per game.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

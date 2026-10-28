@@ -273,8 +273,6 @@ export interface ServerToClientEvents {
   'room:hostChanged': (payload: { playerId: string }) => void;
   'room:settings': (payload: { settings: GameSettings }) => void;
   'game:countdown': (payload: { startsAt: number }) => void;
-  /** Next question's audio, for preloading (stage 2; `audioUrl` is null until then). */
-  'question:prepare': (payload: { questionId: string; audioUrl: string | null }) => void;
   'question:start': (payload: QuestionStartPayload) => void;
   'answer:received': (payload: { playerId: string }) => void;
   'question:reveal': (payload: RevealPayload) => void;

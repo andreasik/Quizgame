@@ -37,8 +37,6 @@ export class PrismaQuestionSource implements QuestionSource {
       options: q.options,
       correctIndex: q.correctIndex,
       topic: q.topic,
-      // Stage 2 serves audio files; until then clients play nothing.
-      audioUrl: null,
     }));
   }
 }

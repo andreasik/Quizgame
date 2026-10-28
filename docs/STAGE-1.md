@@ -52,7 +52,7 @@ Behaviour worth knowing:
 ### Seeds
 
 `apps/server/prisma/seed/questions/{general,geography,science}.json` hold 3 topics × 20 questions.
-Question ids are stable (`geography-001`), so stage 2 audio files can be keyed by them.
+Question ids are stable (`geography-001`), so re-seeding keeps them.
 `pnpm db:seed` upserts and can be re-run safely; questions removed from a file are deleted.
 
 ### Mobile (`apps/mobile`)

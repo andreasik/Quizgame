@@ -190,7 +190,6 @@ describe('game loop', () => {
     await room.start(host.playerId);
     expect(room.currentPhase).toBe('countdown');
     expect(last('game:countdown')?.startsAt).toBe(Date.now() + COUNTDOWN_MS);
-    expect(last('question:prepare')).toMatchObject({ audioUrl: null });
 
     vi.advanceTimersByTime(COUNTDOWN_MS);
     for (let i = 0; i < 5; i++) {
@@ -323,11 +322,6 @@ describe('continue', () => {
     room.markReady(host.playerId);
     room.disconnect(guest.playerId, 's-guest');
     expect(room.currentPhase).toBe('question');
-  });
-
-  it('sends the next question for preloading during the reveal', async () => {
-    const { last, q } = await toReveal();
-    expect(last('question:prepare')?.questionId).not.toBe(q.questionId);
   });
 
   it('is only allowed during the reveal, and counts once', async () => {

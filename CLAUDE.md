@@ -1,6 +1,6 @@
 # CLAUDE.md — Quiz Rooms
 
-Mobile quiz app for Russian-speaking friends: join rooms by code, question topics, voiced questions, premium mode with "face-only" video.
+Mobile quiz app for Russian-speaking friends: join rooms by code, question topics, premium mode with "face-only" video.
 Full spec: `docs/SPEC.md` — read it before starting any stage.
 
 ## Context
@@ -16,7 +16,6 @@ Full spec: `docs/SPEC.md` — read it before starting any stage.
 - `apps/server` — Node.js 20+, Fastify (HTTP) + Socket.IO (realtime), Prisma + PostgreSQL.
 - `packages/shared` — shared types, zod event schemas, game constants. Client and server import the protocol only from here.
 - Video (stage 4+): LiveKit (self-hosted or Cloud), `@livekit/react-native`; face detection via Google ML Kit through `react-native-vision-camera` + a face-detection plugin.
-- Voice-over: pre-generated mp3 files (script `apps/server/scripts/generate-tts.ts`), served as static files.
 
 ## Rules
 
@@ -27,7 +26,7 @@ Full spec: `docs/SPEC.md` — read it before starting any stage.
 - UI strings are in Russian; code identifiers in English.
 - Before adding a dependency, check its current version and compatibility with the current Expo SDK.
 - Native-only modules (camera, LiveKit, ML Kit, purchases) must be imported behind platform checks (`Platform.OS` or `.native.tsx` / `.web.tsx` files) so the web build keeps working; on web, video is hidden.
-- Test on the real iPhone, not only the simulator: audio playback, camera, and timing behave differently.
+- Test on the real iPhone, not only the simulator: sound effects, camera, and timing behave differently.
 - Secrets only in `.env` (with `.env.example` committed); never commit secrets.
 
 ## Commands
