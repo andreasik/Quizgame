@@ -134,7 +134,10 @@ async function main() {
   const dropperFinal = result.standings.find((s) => s.playerId === dropper.playerId);
   check(!leakedAnswer, 'question:start never includes correctIndex');
   check(dropperFinal && dropperFinal.score >= scoreBeforeDrop, 'points kept after reconnect');
-  check(result.standings.length === 3, 'all three players on the final scoreboard');
+  check(
+    bots.every((b) => result.standings.some((s) => s.playerId === b.playerId)),
+    'every bot is on the final scoreboard',
+  );
   console.log('OK');
 
   for (const b of bots) b.socket.disconnect();
